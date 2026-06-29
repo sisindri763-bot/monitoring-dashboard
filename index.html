@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Production-level monitoring dashboard for Rivery data pipelines. Track execution, success rates, metrics, and error logs in real-time.">
+  <title>Rivery Pipeline logs - Monitor Dashboard</title>
+  
+  <!-- Google Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- Chart.js -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  
+  <!-- Custom Stylesheets -->
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- Navigation Sidebar -->
+  <aside id="sidebar">
+    <div class="sidebar-logo">
+      <i class="fa-solid fa-server"></i>
+      <span class="logo-text">RiveryFlow</span>
+    </div>
+    <ul class="sidebar-menu">
+      <li class="active" data-tab="overview">
+        <a href="#overview"><i class="fa-solid fa-chart-line"></i> Overview</a>
+      </li>
+      <li data-tab="pipelines">
+        <a href="#pipelines"><i class="fa-solid fa-diagram-project"></i> Pipelines</a>
+      </li>
+      <li data-tab="logs">
+        <a href="#logs"><i class="fa-solid fa-list-check"></i> Execution Logs</a>
+      </li>
+    </ul>
+    <div class="sidebar-footer">
+      <div class="api-badge" id="api-status-badge">
+        <span class="dot"></span> <span id="api-status-text">Connecting...</span>
+      </div>
+      <div>v1.0.0 &copy; 2026</div>
+    </div>
+  </aside>
+
+  <!-- Main View Area -->
+  <main>
+    <header>
+      <div style="display: flex; align-items: center; gap: 16px;">
+        <button class="btn menu-toggle-btn" id="menu-toggle" aria-label="Toggle Navigation Menu">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+        <div class="header-title">
+          <h2 id="header-title-text">Dashboard Overview</h2>
+        </div>
+      </div>
+      <div class="header-actions">
+        <div class="api-badge online" style="background: rgba(16, 185, 129, 0.08); border-color: rgba(16, 185, 129, 0.2); display: none;" id="db-status-badge">
+          <i class="fa-solid fa-database" style="color: var(--color-success);"></i> <span style="font-size: 0.75rem; color: var(--color-success);">DB Connected</span>
+        </div>
+        <button class="btn" id="theme-toggle-btn" title="Toggle Light/Dark Theme" style="padding: 10px 14px;">
+          <i class="fa-solid fa-sun"></i>
+        </button>
+        <button class="btn" id="global-refresh-btn" title="Refresh Dashboard Data">
+          <i class="fa-solid fa-rotate"></i> Refresh
+        </button>
+      </div>
+    </header>
+
+    <!-- Overview Tab Page -->
+    <section id="overview-tab" class="page-content active">
+      <!-- KPI Stats Grid -->
+      <div class="kpi-grid">
+        <div class="card kpi-card" id="kpi-total-runs">
+          <div class="kpi-details">
+            <h3>Total Pipeline Runs</h3>
+            <div class="kpi-value" id="val-total-runs">-</div>
+          </div>
+          <div class="kpi-icon"><i class="fa-solid fa-clock-rotate-left"></i></div>
+        </div>
+        <div class="card kpi-card success" id="kpi-success-rate">
+          <div class="kpi-details">
+            <h3>Avg Success Rate</h3>
+            <div class="kpi-value" id="val-success-rate">-%</div>
+          </div>
+          <div class="kpi-icon"><i class="fa-solid fa-circle-check"></i></div>
+        </div>
+        <div class="card kpi-card danger" id="kpi-failed-runs">
+          <div class="kpi-details">
+            <h3>Total Failed Runs</h3>
+            <div class="kpi-value" id="val-failed-runs">-</div>
+          </div>
+          <div class="kpi-icon"><i class="fa-solid fa-circle-xmark"></i></div>
+        </div>
+        <div class="card kpi-card warning" id="kpi-active-pipelines">
+          <div class="kpi-details">
+            <h3>Active Pipelines</h3>
+            <div class="kpi-value" id="val-active-pipelines">-</div>
+          </div>
+          <div class="kpi-icon"><i class="fa-solid fa-diagram-project"></i></div>
+        </div>
+      </div>
+
+      <!-- Data Flows Activity Line Chart Card -->
+      <div class="card" style="margin-bottom: 32px;">
+        <div class="chart-header">
+          <div class="chart-title">
+            <h3>Data Flows Activity View By Executions</h3>
+          </div>
+          <div style="display: flex; gap: 0;">
+            <button class="btn active" id="activity-btn-general" style="padding: 8px 14px; font-size: 0.8rem; border-radius: 8px 0 0 8px;">General View</button>
+            <button class="btn" id="activity-btn-source" style="padding: 8px 14px; font-size: 0.8rem; border-radius: 0 8px 8px 0; border-left: none;">Source View</button>
+          </div>
+        </div>
+        <div class="chart-container" style="min-height: 280px;">
+          <canvas id="activityLineChart"></canvas>
+        </div>
+      </div>
+
+      <!-- Charts Section -->
+      <div class="charts-grid">
+        <div class="card chart-card">
+          <div class="chart-header">
+            <div class="chart-title">
+              <h3>Pipeline Executions & Failures Comparison</h3>
+            </div>
+          </div>
+          <div class="chart-container" style="overflow-x: auto; width: 100%; padding-bottom: 8px;">
+            <div style="min-width: 100%; height: 100%; position: relative;" id="bar-chart-scroll-wrapper">
+              <canvas id="pipelineBarChart"></canvas>
+            </div>
+          </div>
+        </div>
+        
+        <div class="card chart-card">
+          <div class="chart-header">
+            <div class="chart-title">
+              <h3>Overall Run Ratio</h3>
+            </div>
+          </div>
+          <div class="chart-container">
+            <canvas id="ratioDoughnutChart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Mini Pipeline Status List -->
+      <div style="margin-top: 32px;">
+        <div class="chart-header" style="margin-bottom: 16px;">
+          <h3 style="font-family: var(--font-display); font-size: 1.2rem;">Pipeline Status Snapshot</h3>
+        </div>
+        <div class="card">
+          <div class="pipeline-list-mini" id="overview-mini-pipelines">
+            <div style="text-align: center; color: var(--text-muted); padding: 20px;">
+              <i class="fa-solid fa-circle-notch fa-spin"></i> Loading pipelines...
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Pipelines Tab Page -->
+    <section id="pipelines-tab" class="page-content">
+      <div class="pipelines-filters">
+        <div class="search-wrapper">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" class="search-input" id="pipeline-search" placeholder="Search pipelines by name or ID...">
+        </div>
+      </div>
+
+      <div class="pipelines-grid" id="pipelines-container">
+        <!-- Dynamic pipeline cards loaded here -->
+        <div style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 40px;">
+          <i class="fa-solid fa-circle-notch fa-spin fa-2x"></i>
+          <p style="margin-top: 12px;">Loading active pipelines...</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Execution Logs Tab Page -->
+    <section id="logs-tab" class="page-content">
+      <div class="card logs-table-card">
+        <div class="logs-controls">
+          <div class="search-wrapper">
+            <i class="fa-solid fa-magnifying-glass"></i>
+            <input type="text" class="search-input" id="log-search" placeholder="Search logs by pipeline name or run ID...">
+          </div>
+          <div class="filter-group">
+            <select class="select-input" id="filter-status">
+              <option value="all">All Statuses</option>
+              <option value="succeeded">Succeeded</option>
+              <option value="failed">Failed</option>
+            </select>
+            <select class="select-input" id="filter-pipeline">
+              <option value="all">All Pipelines</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="table-responsive">
+          <table class="logs-table">
+            <thead>
+              <tr>
+                <th>Status</th>
+                <th>Pipeline Name</th>
+                <th>Run ID</th>
+                <th>Start Time</th>
+                <th>End Time</th>
+                <th style="width: 50px;">Details</th>
+              </tr>
+            </thead>
+            <tbody id="logs-table-body">
+              <!-- Logs table contents dynamically loaded here -->
+              <tr>
+                <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 40px;">
+                  <i class="fa-solid fa-circle-notch fa-spin fa-2x"></i>
+                  <p style="margin-top: 12px;">Loading recent log runs...</p>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Sidebar Overlay drawer for single pipeline view -->
+  <div class="drawer-overlay" id="pipeline-drawer-overlay">
+    <div class="drawer">
+      <div class="drawer-header">
+        <div class="drawer-header-title">
+          <h3 id="drawer-pipeline-name">Pipeline Detail View</h3>
+          <span class="pipeline-id" id="drawer-pipeline-id">ID: 000000000000000000</span>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button class="close-btn" id="drawer-expand-btn" title="Toggle Fullscreen" style="font-size: 1.15rem;">
+            <i class="fa-solid fa-expand"></i>
+          </button>
+          <button class="close-btn" id="close-drawer-btn" aria-label="Close panel">
+            <i class="fa-solid fa-xmark"></i>
+          </button>
+        </div>
+      </div>
+      <div class="drawer-content">
+        <div>
+          <h4 class="drawer-section-title">Key Performance Statistics</h4>
+          <div class="drawer-stat-grid">
+            <div class="drawer-stat-card">
+              <h4>Total Executions</h4>
+              <p id="drawer-total-runs">-</p>
+            </div>
+            <div class="drawer-stat-card">
+              <h4>Success Count</h4>
+              <p style="color: var(--color-success);" id="drawer-success-count">-</p>
+            </div>
+            <div class="drawer-stat-card">
+              <h4>Failed Count</h4>
+              <p style="color: var(--color-danger);" id="drawer-failed-count">-</p>
+            </div>
+            <div class="drawer-stat-card">
+              <h4>Failure Rate</h4>
+              <p style="color: var(--color-warning);" id="drawer-failure-rate">-%</p>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+            <h4 class="drawer-section-title" style="margin-bottom: 0;">Run History Logs</h4>
+            <select class="select-input" id="drawer-filter-status" style="padding: 6px 12px; font-size: 0.75rem; border-radius: 8px; cursor: pointer;">
+              <option value="all">All Runs</option>
+              <option value="succeeded">Succeeded</option>
+              <option value="failed">Failed</option>
+            </select>
+          </div>
+          
+          <div class="drawer-log-list" id="drawer-logs-container" style="min-height: 200px;">
+            <!-- Dynamic run list for specific pipeline -->
+            <div style="text-align: center; color: var(--text-muted); padding: 20px;">
+              <i class="fa-solid fa-circle-notch fa-spin"></i> Loading pipeline runs...
+            </div>
+          </div>
+
+          <!-- Drawer Pagination -->
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 16px; font-size: 0.8rem; border-top: 1px solid var(--border-color); padding-top: 12px;">
+            <span id="drawer-page-info" style="color: var(--text-muted);">Showing 0-0 of 0</span>
+            <div style="display: flex; gap: 8px;">
+              <button class="btn" id="drawer-prev-btn" style="padding: 6px 12px; font-size: 0.75rem; border-radius: 8px;" disabled><i class="fa-solid fa-chevron-left"></i> Prev</button>
+              <button class="btn" id="drawer-next-btn" style="padding: 6px 12px; font-size: 0.75rem; border-radius: 8px;" disabled>Next <i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Logic Scripts -->
+  <script src="app.js"></script>
+</body>
+</html>
